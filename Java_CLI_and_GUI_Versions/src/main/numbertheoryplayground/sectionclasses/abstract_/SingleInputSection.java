@@ -6,7 +6,7 @@ import java.util.List;
 import static numbertheoryplayground.Misc.createStringWithCommas;
 
 /**
- * Superclass for Sections that require 1 input longs for their calculation(s).
+ * Superclass for Sections that require 1 input long for their calculation(s).
  */
 public abstract non-sealed class SingleInputSection extends Section {
     protected SingleInputSection(

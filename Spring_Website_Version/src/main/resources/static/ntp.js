@@ -116,6 +116,7 @@ const createLi = (...objectsToAppend) => createHtmlElement('li', ...objectsToApp
  * @param {(obj: any) => Appendable} arrElementTransform
  * @param {string} [olClassName]
  * @returns {HTMLOListElement}
+ * An ordered list whose items are determined by calling arrElementTransform on each element of arr.
  */
 function arrToOl(arr, arrElementTransform, olClassName) {
     const ol = createOl();
@@ -151,7 +152,12 @@ const arrToAnswerFlexOl = (arr, arrElementTransform) =>
     arrToOl(arr, arrElementTransform, 'answer-flex-ol');
 
 /**
+ * Creates a table with the provided column headings and a row for each object in rowsDataSourceArr.
+ * The content of the data cells is determined by calling rowsDataSourceTransform on each object and
+ * then calling createNumStringWithCommas on each number or string in the returned array.
+ * 
  * @param {string[]} colHeadings
+ * 
  * @param {any[]} rowsDataSourceArr
  * 
  * @param {(obj: any) => (number | string)[]} rowsDataSourceTransform
@@ -163,7 +169,7 @@ const arrToAnswerFlexOl = (arr, arrElementTransform) =>
 function createTable(colHeadings, rowsDataSourceArr, rowsDataSourceTransform) {
     const table = createHtmlElement('table');
     const createTr = () => createHtmlElement('tr');
-    
+
     const tHead = createHtmlElement('thead');
     let tr = createTr();
     for (const heading of colHeadings) {
@@ -171,7 +177,7 @@ function createTable(colHeadings, rowsDataSourceArr, rowsDataSourceTransform) {
     }
     tHead.appendChild(tr);
     table.append(tHead);
-    
+
     const tBody = createHtmlElement('tbody');
     for (const element of rowsDataSourceArr) {
         tr = createTr();
@@ -181,7 +187,7 @@ function createTable(colHeadings, rowsDataSourceArr, rowsDataSourceTransform) {
         tBody.appendChild(tr);
     }
     table.appendChild(tBody);
-    
+
     return table;
 }
 
@@ -190,11 +196,8 @@ function createTable(colHeadings, rowsDataSourceArr, rowsDataSourceTransform) {
  * Having the locale be "en-US" ensures that numbers will be formatted with commas. In the section info HTML
  * strings, I'm manually formatting numbers with commas so I'll have other numbers be formatted with commas as
  * well, even if this website is accessed from a country where numbers are formatted differently.
- * 
- * I'll have the maximum fraction digits be the max it can be. It would be 3 by default, but the ratios for
- * the Fibonacci-like sequences section answers need more than 3 fraction digits.
  */
-const commaAdder = new Intl.NumberFormat('en-US', { maximumFractionDigits: 100 });
+const commaAdder = new Intl.NumberFormat('en-US');
 
 /**
  * @param {number | string} value
@@ -232,10 +235,10 @@ function createMathMlElement(elementName, ...objectsToAppend) {
 const createMathElement = (...objectsToAppend) => createMathMlElement('math', ...objectsToAppend);
 
 /*
-If a Math ML element in a math element is immediately followed by a period or comma or something else, then that
+If a MathML element in a math element is immediately followed by a period or comma or something else, then that
 following text must be placed in an mtext element after the element in that same math element to group them. If
 the following text is placed after the math element, then it'll be separated from the element and break onto a
-new line if the webpage is at a certain width. This is why some Math ML strings have an mtext element as the
+new line if the webpage is at a certain width. This is why some MathML strings have an mtext element as the
 last child of a math element. Some examples are the createMiMl function and the primesInfoHtml string.
  */
 
@@ -299,7 +302,7 @@ const createMi = (identifier) => createMathMlElement('mi', identifier);
 /**
  * @param {string} identifier
  * @param {string} [endText]
- * @returns {string} A Math ML string.
+ * @returns {string} A MathML string.
  */
 const createMiMl = (identifier, endText) =>
     `<math><mi>${identifier}</mi>${endText ? `<mtext>${endText}</mtext>` : ''}</math>`;
@@ -324,7 +327,7 @@ const createNumAndSquareMrow = (num) =>
 
 /**
  * @param {number} num
- * @returns {string} A Math ML string.
+ * @returns {string} A MathML string.
  */
 const createNumAndSquareMl = (num) =>
     `<mrow>
@@ -365,9 +368,8 @@ let curSection;
  */
 function getNum(textField) {
     const modifiedValue = textField.value.trim().replaceAll(',', '');
-    if (modifiedValue.length === 0) return null;
-    const containsNonDigit = /\D/.test(modifiedValue);
-    if (containsNonDigit) return null;
+    // Check for a non-digit char.
+    if (modifiedValue.length === 0 || /\D/.test(modifiedValue)) return null;
     const num = Number(modifiedValue);
     return Number.isSafeInteger(num) ? num : null;
 }
@@ -381,21 +383,21 @@ function createInputDiv() {
     textField.className = 'text-field';
     /** @returns {boolean} */
     const textFieldIsBlank = () => !/\S/.test(textField.value);
-    
+
     const randomizeBtn = createBtn('Randomize');
     randomizeBtn.className = 'randomize-btn';
     randomizeBtn.onclick = () => textField.value = curSection.getRandomInput();
-    
+
     const plusBtn = createBtn('+');
     plusBtn.className = 'plus-btn';
     plusBtn.onclick = () => {
         const { minInput, maxInput, needsEvenInput } = curSection;
-        
+
         if (textFieldIsBlank()) {
             textField.value = minInput;
             return;
         }
-        
+
         let inputNum = getNum(textField);
         if (inputNum === null) return;
         inputNum =
@@ -409,7 +411,7 @@ function createInputDiv() {
     minusBtn.className = 'minus-btn';
     minusBtn.onclick = () => {
         const { minInput, maxInput, needsEvenInput } = curSection;
-        
+
         if (textFieldIsBlank()) {
             textField.value = maxInput;
             return;
@@ -426,7 +428,7 @@ function createInputDiv() {
 
     const inputDiv = createDiv(textField, randomizeBtn, plusBtn, minusBtn);
     inputDiv.className = 'input-div';
-    
+
     return { inputDiv, textField };
 }
 
@@ -434,12 +436,12 @@ const sectionHeading = getElementById('section-heading');
 const homeHeadingText = sectionHeading.textContent;
 const homeContentDiv = getElementById('home-content-div');
 
-const sectionInfoDetailsSummary = createHtmlElement('summary', 'Info');
 const sectionInfoDiv = createDiv();
 sectionInfoDiv.id = 'section-info-div';
 sectionInfoDiv.className = 'non-answer-info-div';
 /** @type {HTMLDetailsElement} */
-const sectionInfoDetails = createHtmlElement('details', sectionInfoDetailsSummary, sectionInfoDiv);
+const sectionInfoDetails =
+    createHtmlElement('details', createHtmlElement('summary', 'Info'), sectionInfoDiv);
 
 const { inputDiv: inputDiv1, textField: textField1 } = createInputDiv();
 const { inputDiv: inputDiv2, textField: textField2 } = createInputDiv();
@@ -474,22 +476,23 @@ class Section {
     For this class and its subclasses, use private fields with
     public getters to allow for read-only access outside the class.
      */
-    
+
     #minInput;
     #maxInput;
     #apiEndpointEnd;
-    
+
     /**
+     * @typedef {Object} SectionParams
      * The Section constructor has an object param so that args can be named. We don't need this type definition
      * to do that but it allows for organized documentation and autocompletion options when creating a Section
      * or destructuring in the constructor.
-     * @typedef {Object} SectionParams
      * 
      * @property {string} btnIdStart
      * The ID of the button for this section in section-btns-div.
      * 
      * @property {string | HTMLElement[]} infoHtmlStringOrArr
-     * If this is a string, then it'll contain paragraphs of info with each one separated by a blank line.
+     * If this is a string, then it'll contain paragraphs of info that can contain HTML with each one separated
+     * by a blank line.
      * 
      * @property {string} actionSentenceEndingHtml
      * @property {number} minInput
@@ -499,41 +502,48 @@ class Section {
      * The end of the endpoint to make an HTTP request to for the server to do the calculation(s) for this
      * section. The full endpoint is the website URL followed by "/calculate/" followed by this endpoint end.
      */
-    
-    /** @param {SectionParams} params */
+
+    /**
+     * Outside this constructor, the only way Sections are accessed is via the curSection variable. Sections
+     * get assigned to that variable via the on-click listener created here, so Sections are able to be created
+     * by just calling the constructor and the new instance doesn't need to have anything done to it, such as
+     * storing it to a variable.
+     * 
+     * @param {SectionParams} params
+     */
     constructor(params) {
         const {
             btnIdStart, infoHtmlStringOrArr, actionSentenceEndingHtml, minInput, maxInput, apiEndpointEnd
         } = params;
-        
+
         this.#minInput = minInput;
         this.#maxInput = maxInput;
         this.#apiEndpointEnd = apiEndpointEnd;
-        
+
         const sectionBtn = getElementById(btnIdStart + '-btn');
         const heading = sectionBtn.textContent;
-        
+
         /** @type {HTMLElement[]} */
         const infoHtmlElements =
             typeof infoHtmlStringOrArr === 'string'
             ? createPsWithParagraphs(infoHtmlStringOrArr)
             : Array.from(infoHtmlStringOrArr);
-        
+
         const maxInputString = createNumStringWithCommas(maxInput);
         const numWithWord =
             maxInput === oneMillion ? '1 million' : maxInput === oneBillion ? '1 billion' : null;
         const maxInputSentencePart =
             numWithWord ? `${numWithWord} (${maxInputString})` : maxInputString;
-        
+
         const directionsHtml =
-            `Enter or generate ${this.isSingleInputSection ? 'a whole number' : '2 whole numbers'} and click
-            the "Calculate" button to get ${actionSentenceEndingHtml}.
+            `Enter or generate ${this.isSingleInputSection ? 'a whole number' : '2 whole numbers'}
+            and click the "Calculate" button to calculate ${actionSentenceEndingHtml}.
             Have ${this.isSingleInputSection ? 'this number' : 'these numbers'} be ${
                 this.needsEvenInput
                 ? `even, ≥ ${minInput}, and ≤ ${maxInputSentencePart}`
                 : `≥ ${minInput} and ≤ ${maxInputSentencePart}`
             }. Commas are optional.`;
-        
+
         sectionBtn.onclick = () => {
             // An arrow function is used so that "this" refers to the Section instance.
             curSection = this;
@@ -558,31 +568,31 @@ class Section {
             }
         }
     }
-    
-    
+
+
     get minInput() {
         return this.#minInput;
     }
-    
+
     get maxInput() {
         return this.#maxInput;
     }
-    
+
     get apiEndpointEnd() {
         return this.#apiEndpointEnd;
     }
-    
+
     /** @returns {boolean} */
     get isSingleInputSection() {
         return this instanceof SingleInputSection;
     }
-    
+
     /** @returns {boolean} */
     get needsEvenInput() {
         return this instanceof GoldbachConjectureSection;
     }
-    
-    
+
+
     /**
      * @param {number} num
      * @returns {boolean}
@@ -590,7 +600,7 @@ class Section {
     isInvalidInput(num) {
         return num < this.minInput || num > this.maxInput;
     }
-    
+
     /**
      * @param {number} lowerBound
      * 
@@ -599,7 +609,7 @@ class Section {
      */
     static #getRandomNum = (lowerBound, upperBound) =>
         Math.floor(Math.random() * (upperBound - lowerBound)) + lowerBound;
-    
+
     /**
      * First, a random number of digits will be generated for a random number. If the max input is a power of
      * 10, then the max number of digits for the random number is the number of digits of the max input − 1.
@@ -638,12 +648,12 @@ class SingleInputSection extends Section {
      * Contains the input number with commas.
      * 
      * @param {number} inputNum
-     * The createAnswerElements functions for the Divisibility and Goldbach Conjecture Sections use this number.
+     * The createAnswerElements functions for the divisibility and Goldbach conjecture Sections use this number.
      * The other createAnswerElements functions omit this param.
      * 
      * @returns {HTMLElement[]}
      */
-    
+
     /**
      * @param {SectionParams} sectionParams
      * @param {SingleInputAnswerElementsCreator} createAnswerElements
@@ -652,7 +662,7 @@ class SingleInputSection extends Section {
         super(sectionParams);
         this.#createAnswerElements = createAnswerElements;
     }
-    
+
     get createAnswerElements() {
         return this.#createAnswerElements;
     }
@@ -666,7 +676,7 @@ class GoldbachConjectureSection extends SingleInputSection {
     constructor(sectionParams, createAnswerElements) {
         super(sectionParams, createAnswerElements);
     }
-    
+
     /**
      * @param {number} num
      * @returns {boolean}
@@ -675,7 +685,7 @@ class GoldbachConjectureSection extends SingleInputSection {
     isInvalidInput(num) {
         return super.isInvalidInput(num) || isOdd(num);
     }
-    
+
     /**
      * @returns {number}
      * @override
@@ -688,7 +698,7 @@ class GoldbachConjectureSection extends SingleInputSection {
 
 class DoubleInputSection extends Section {
     #createAnswerElements;
-    
+
     /**
      * @param {SectionParams} sectionParams
      * 
@@ -700,7 +710,7 @@ class DoubleInputSection extends Section {
         super(sectionParams);
         this.#createAnswerElements = createAnswerElements;
     }
-    
+
     get createAnswerElements() {
         return this.#createAnswerElements;
     }
@@ -721,15 +731,15 @@ calculateBtn.onclick = () => {
         return;
     }
     const input1String = createNumStringWithCommas(input1Num);
-    
+
     const urlParams = new URLSearchParams();
-    
+
     /**
      * @type {(responseObj: any) => HTMLElement[]}
      * responseObj is an object or null from a response from an HTTP request made below.
      */
     let createAnswerElements;
-    
+
     if (curSection.isSingleInputSection) {
         urlParams.append('input', input1Num);
         createAnswerElements = (responseObj) =>
@@ -746,7 +756,7 @@ calculateBtn.onclick = () => {
         createAnswerElements = (responseObj) =>
             curSection.createAnswerElements(responseObj, input1String, input2String);
     }
-    
+
     fetch(`calculate/${curSection.apiEndpointEnd}?${urlParams}`)
     .then(response =>
         response.ok
@@ -761,7 +771,7 @@ calculateBtn.onclick = () => {
 };
 
 
-/** A Math ML string. */
+/** A MathML string. */
 const largestKnownPrimeAndPeriodMl =
     `<math>
         <msup><mn>2</mn><mn>136,279,841</mn></msup>
@@ -776,13 +786,13 @@ const primesInfoHtml =
     other than 1 and itself. The first 10 primes are 2, 3, 5, 7, 11, 13, 17, 19, 23, and 29. There are an
     infinite amount of primes. The largest known one is ${largestKnownPrimeAndPeriodMl} It has 41,024,320 digits!
     Primes are used in 8 of the 11 sections in the Number Theory Playground.
-    
+
     With the exception of 2 and 3, all primes are either 1 above or 1 below a multiple of 6. To show why this
     is the case, let's have a variable ${nVarMl} and let it represent a whole number ≥ 6 that's a multiple of
     6. We know that ${nVarMl} is divisible by 2 and 3 so ${nVarMl} + 2 and ${nVarMl} + 4 are divisible
     by 2 and ${nVarMl} + 3 is divisible by 3 but we don't have any guarantees about what ${nVarMl} + 1 and
     ${nVarMl} + 5 are divisible by. Therefore, that's where primes can be.
-    
+
     We can check if a whole number > 1 is prime by checking if it's divisible by any primes ≤ its square root.
     If it is, then it's not prime. This is called <i>trial division</i>. Let's check if 29 and 33 are prime.
     <math>
@@ -851,7 +861,7 @@ const semiprimesInfoHtml =
  */
 function createSemiprimesAnswerElements(semiprimesData, inputString) {
     const headingText = `The first ${semiprimesData.length} semiprimes ≥ ${inputString} are:`;
-    
+
     /**
      * @param {SemiprimeData} sd
      * @returns {string}
@@ -861,7 +871,7 @@ function createSemiprimesAnswerElements(semiprimesData, inputString) {
             [sd.semiprime, sd.factor1, sd.factor2].map(createNumStringWithCommas);
         return `${semiprimeString} (${factor1String} × ${factor2String})`;
     }
-    
+
     const semiprimesOl = arrToAnswerFlexOl(semiprimesData, semiprimeDataToString);
     return [createNonBoldAnswerH3(headingText), semiprimesOl]
 }
@@ -899,7 +909,7 @@ const twinPrimePairsInfoHtml =
     </math>
     They have 388,342 digits! The <i>twin prime conjecture</i> says that there are an infinite amount of twin
     prime pairs. ${conjectureDefinitionHtml}.
-    
+
     All prime numbers besides 2 and 3 are either 1 above or 1 below a multiple of 6 so this means that all twin
     prime pairs besides 3 and 5 consist of 1 number that's 1 below a multiple of 6 and another number that's 1
     above that same multiple of 6. 5 is the only number to be in 2 twin prime pairs, the first 2 mentioned above.`;
@@ -910,8 +920,7 @@ const twinPrimePairsActionSentenceEnding = twinPrimePairsHeadingStart.toLowerCas
 /**
  * @param {number[]} pairStarts
  * @param {string} inputString
- * @returns {HTMLElement[]}
- * An array with a heading and an ordered list that shows twin prime pairs.
+ * @returns {HTMLElement[]} An array with a heading and an ordered list that shows twin prime pairs.
  */
 function createTwinPrimePairsAnswerElements(pairStarts, inputString) {
     const headingText = `${twinPrimePairsHeadingStart} ${inputString} are:`;
@@ -932,24 +941,25 @@ new SingleInputSection(
 );
 
 
-// The initials PF are used to refer to objects with a PrimeFactorization type and to prime factorizations in general.
-
 /**
- * Objects of this type come from responses to HTTP requests. fes is used to refer to arrays of instances of
- * this type in field and variable names.
+ * Objects of these types come from responses to HTTP requests.
+ * 
  * @typedef {{ factor: number, exponent: number }} FactorAndExponent
+ * fes is used to refer to arrays of instances of this type in field and variable names.
  * 
  * @typedef {{ correspondingNum: number, fes: ?(FactorAndExponent[]) }} PrimeFactorization
  */
 
+// The initials PF are used to refer to objects with a PrimeFactorization type and to prime factorizations in general.
+
 /**
- * Creates a Math ML string for the PF whose factors and exponents are in factorsAndExponents. Info about PFs
+ * Creates a MathML string for the PF whose factors and exponents are in factorsAndExponents. Info about PFs
  * can be found in the pfInfoHtml string below.
  * 
  * @param {(number | number[])[]} factorsAndExponents
- * Args for this are hardcoded so this type is used instead of FactorAndExponent[]. If a factor has an exponent
- * of 1,  then a number is used. Otherwise, an array is used and the first number in it is the factor and the
- * second is the power.
+ * Args for this are hardcoded so this type is easier to use than FactorAndExponent[]. If a factor has an
+ * exponent of 1, then a number is used. Otherwise, an array is used and the first number in it is the factor
+ * and the second is the power.
  * 
  * @returns {string}
  */
@@ -970,6 +980,7 @@ const createPfMl = (factorsAndExponents) =>
  * @returns {string}
  */
 const createPfMathElementMl = (factorsAndExponents, endText) =>
+    // Put on 1 line to prevent possible empty line, which would cause a new paragraph to be created.
     `<math>${createPfMl(factorsAndExponents)}${endText ? `<mtext>${endText}</mtext>`: ''}</math>`;
 
 const pfInfoHtml =
@@ -982,7 +993,7 @@ const pfInfoHtml =
     ${createPfMathElementMl([[7, 2], [3, 3], 19])} but that's the same expression if you ignore the order of the
     factors. There are some interesting applications for PFs. See the info for the "Divisibility" or
     "GCD and LCM" sections for some applications.
-    
+
     The input number with the most prime factors is 524,288 (2<sup>19</sup>), the largest power of 2 ≤ 1 million,
     the max input. The input number with the most <em>unique</em> prime factors is 510,510, which is the product
     of the first 7 prime numbers and has a PF of ${createPfMathElementMl([2, 3, 5, 7, 11, 13, 17], '.')}`;
@@ -990,23 +1001,22 @@ const pfInfoHtml =
 /**
  * @param {FactorAndExponent[]} fes
  * @param {string} [endText]
- * @returns {MathMLElement}
- * A math element for the prime factorization whose factors and exponents are in fes.
+ * @returns {MathMLElement} A math element for the PF whose factors and exponents are in fes.
  */
 function createPfMathElement(fes, endText) {
     const pfEl = createMathElement();
-    
+
     for (const { factor, exponent } of fes) {
         pfEl.append(
             pfEl.firstChild ? createMo('×') : '',
             exponent === 1 ? createMn(factor) : createMsup(factor, exponent)
         )
     }
-    
+
     if (endText) {
         pfEl.appendChild(createMtext(endText))
     }
-    
+
     return pfEl;
 }
 
@@ -1044,16 +1054,15 @@ new SingleInputSection(
 
 const divisInfoStartHtml =
     `Say we have 2 whole numbers that we'll represent with the variables ${aVarMl} and ${bVarAndPeriodMl}
-    If we divide ${aVarMl} by ${bVarMl} and get no remainder, then ${aVarMl} is said to be <i>divisible</i> by
-    ${bVarMl} and ${bVarMl} is said to be a <i>factor</i> or <i>divisor</i> of ${aVarMl}. If you want to find
-    some whole number factors of a whole number, you could manually do some division but there are other ways
-    to find them.`;
+    If we divide ${aVarMl} by ${bVarMl} and get no remainder, then ${aVarMl} is <i>divisible</i> by ${bVarMl}
+    and ${bVarMl} is a <i>factor</i> or <i>divisor</i> of ${aVarMl}. If you want to find some whole number
+    factors of a whole number, you could manually do some division but there are other ways to find them.`;
 
 /**
  * @param {(number | number[])[]} factorsAndExponents
  * @param {number} num
  * @param {string} [endText]
- * @returns {string} A Math ML string.
+ * @returns {string} A MathML string.
  */
 const createSubfactorizationMl = (factorsAndExponents, num, endText = ',') =>
     `<math>
@@ -1086,7 +1095,7 @@ const divisPfInfoHtml =
     ${createSubfactorizationMl([[2, 2], 3], 12)}
     and
     ${createSubfactorizationMl([2, [3, 2]], 18, '.')}
-    
+
     Whole numbers that are ≤ 1 million, the max input of this section, generally have a small amount of factors,
     like < 50. An example of an input number with a high amount of factors is 510,510. This number is the product
     of the first 7 prime numbers so it has <math><msup><mn>2</mn><mn>7</mn></msup><mo>=</mo><mn>128</mn></math>
@@ -1107,11 +1116,11 @@ const divisRulesInfoHtml =
     If ${nVarMl} is divisible by both 3 and 4, then it's also divisible by 12. If ${nVarMl} is even and divisible
     by 7 (see rule below), then it's also divisible by 14. If ${nVarMl} is divisible by both 3 and 5, then it's
     also divisible by 15.
-    
+
     For 11, we do an alternating sum of the digits of ${nVarMl} from left to right. We start with 0, add the
     1<sup>st</sup> digit, subtract the 2<sup>nd</sup> digit, add the 3<sup>rd</sup> digit, and so on for all the
     digits. If this sum is divisible by 11, then ${nVarMl} is divisible by 11.
-    
+
     For 7 and 13, we split ${nVarMl} into 3-digit blocks from right to left, though the leftmost block can
     contain 1 or 2 digits. Coincidentally, these are the blocks separated by commas if we write ${nVarMl} with
     commas. We do an alternating sum of the blocks from right to left. We start with 0, add the rightmost block,
@@ -1201,7 +1210,7 @@ const createDivisAnswerElements = (pfAnswer, inputString, inputNum) =>
  */
 function createDivisRulesAnswerDiv(inputString, inputNum) {
     const heading = createH4('Rules Info');
-    
+
     /**
      * For all the rules besides the ones for 6 and 12, we do a calculation with the input num and if the result of
      * that calculation is divisible by a certain number, then the input number is also divisible by that number.
@@ -1217,12 +1226,12 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
         return ` ${startWithWhich ? 'which ' : ''}${isOrIsnt} divisible by ${possibleFactor} so
             ${inputString} ${isOrIsnt} divisible by ${possibleFactor}. `;
     }
-    
+
     const answerP = createP();
     const isEvenVar = isEven(inputNum);
     const last2Digits = inputNum % 100;
     const isDivisibleBy4 = isDivisible(last2Digits, 4);
-    
+
     if (!isEvenVar) {
         answerP.append(`${inputString} isn't even so it isn't divisible by any even numbers. `);
     } else if (inputNum >= 100) {
@@ -1230,7 +1239,7 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
             `The last 2 digits form the number ${last2Digits},`,
             getDivisSentenceEnd(4, isDivisibleBy4)
         );
-        
+
         if (!isDivisibleBy4) {
             answerP.append(
                 `Since ${inputString} isn't divisible by 4, it's also not divisible by 8, 12, and any
@@ -1245,13 +1254,13 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
             );
         }
     }
-    
+
     const sumOfDigitsEl = createMathElement();
     let sumOfDigits = 0;
     const altSumOfDigitsEl = createMathElement();
     let altSumOfDigits = 0;
     let addForAltSum = true;
-    
+
     for (const digitString of inputNum.toString()) {
         if (sumOfDigitsEl.firstChild) {
             sumOfDigitsEl.appendChild(createMo('+'));
@@ -1264,17 +1273,17 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
         altSumOfDigits += addForAltSum ? digitNum : -digitNum;
         addForAltSum = !addForAltSum;
     }
-    
+
     sumOfDigitsEl.append(createMo('='), createMn(sumOfDigits), createMtext(','));
     altSumOfDigitsEl.append(createMo('='), createMn(altSumOfDigits), createMtext(','));
-    
+
     const isDivisibleBy3 = isDivisible(sumOfDigits, 3);
     answerP.append(
         'The sum of the digits is ',
         sumOfDigitsEl,
         getDivisSentenceEnd(3, isDivisibleBy3)
     );
-    
+
     if (!isDivisibleBy3) {
         answerP.append(
             `Since ${inputString} isn't divisible by 3, it's also not divisible by 6, 9, 12, and any
@@ -1283,35 +1292,35 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
     } else {
         const isDivisibleBy9 = isDivisible(sumOfDigits, 9);
         answerP.append(sumOfDigits, getDivisSentenceEnd(9, isDivisibleBy9, false));
-        
+
         if (isEvenVar) {
             answerP.append(`${inputString} is even and divisible by 3 so it's also divisible by 6. `);
-            
+
             if (isDivisibleBy4) {
                 answerP.append(`${inputString} is divisible by both 3 and 4 so it's also divisible by 12. `);
             } else if (inputNum < 100) {
                 answerP.append(`${inputString} isn't divisible by 4 so it isn't divisible by 12. `)
             }
         }
-        
+
         if (isDivisible(inputNum, 5)) {
             answerP.append(`${inputString} is divisible by both 3 and 5 so it's also divisible by 15. `);
         }
     }
-    
+
     const isDivisibleBy11 = isDivisible(altSumOfDigits, 11);
     answerP.append(
         'The alternating sum of the digits from left to right is ',
         altSumOfDigitsEl,
         getDivisSentenceEnd(11, isDivisibleBy11)
     );
-    
+
     if (inputNum >= 1_000) {
         const altSumOfBlocksEl = createMathElement();
         let altSumOfBlocks = 0;
         addForAltSum = true;
         const blocksOf3 = inputString.split(',');
-        
+
         for (let i = blocksOf3.length - 1; i >= 0; i--) {
             if (altSumOfBlocksEl.firstChild) {
                 altSumOfBlocksEl.append(createMo(addForAltSum ? '+' : '−'));
@@ -1322,7 +1331,7 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
             altSumOfBlocks += addForAltSum ? blockNum : -blockNum;
             addForAltSum = !addForAltSum;
         }
-        
+
         altSumOfBlocksEl.append(createMo('='), createMn(altSumOfBlocks), createMtext(','));
         const isDivisibleBy7 = isDivisible(altSumOfBlocks, 7);
         answerP.append(
@@ -1330,15 +1339,15 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
             altSumOfBlocksEl,
             getDivisSentenceEnd(7, isDivisibleBy7)
         );
-        
+
         const isDivisibleBy13 = isDivisible(altSumOfBlocks, 13);
         answerP.append(altSumOfBlocks, getDivisSentenceEnd(13, isDivisibleBy13, false));
-        
+
         if (isEvenVar && isDivisibleBy7) {
-            answerP.append(`${inputString} is even and divisible by 7 so it's also divisible by 14. `);
+            answerP.append(`${inputString} is even and divisible by 7 so it's also divisible by 14.`);
         }
     }
-    
+
     const div = createDiv(heading, answerP);
     div.id = 'divis-rules-answer-div';
     return div;
@@ -1351,15 +1360,15 @@ function createDivisRulesAnswerDiv(inputString, inputNum) {
  * @returns {HTMLDivElement}
  * A div with at least a heading and an inner div with text that shows the PF of the input number. If pfAnswer
  * is null, then the inner div will only contain a little more info. Otherwise, the inner div will contain more
- * info about the number of factors the input number has. Also, the returned div will also contain an ordered
- * list that shows the factors of the input number and the PFs of those factors.
+ * info about the number of factors the input number has. Also, the returned div will contain an ordered
+ * list that shows the factors of the input number and their PFs.
  */
 function createDivisPfAnswerDiv(pfAnswer, inputString, inputNum) {
     const heading = createH4('Prime Factorization Info');
     const pfInfoTextDiv = createNarrowTextDiv(`The PF of ${inputString} is `);
     const pfDiv = createDiv(heading, pfInfoTextDiv);
     pfDiv.id = 'divis-pf-answer-div';
-    
+
     if (!pfAnswer) {
         pfInfoTextDiv.append(
             createMathElement(createMn(inputNum), createMtext('.')),
@@ -1367,10 +1376,10 @@ function createDivisPfAnswerDiv(pfAnswer, inputString, inputNum) {
         );
         return pfDiv;
     }
-    
+
     const { inputPfFes, factorPfs } = pfAnswer;
     pfInfoTextDiv.append(createPfMathElement(inputPfFes, '.'), ' ');
-    
+
     const numFactorsEl = createMathElement();
     for (const { exponent } of inputPfFes) {
         numFactorsEl.append(
@@ -1380,13 +1389,13 @@ function createDivisPfAnswerDiv(pfAnswer, inputString, inputNum) {
     }
     // factorPfs doesn't include 1 and the input number.
     numFactorsEl.append(createMo('='), createMn(factorPfs.length + 2));
-    
+
     pfInfoTextDiv.append(
         `By looking at the exponent${inputPfFes.length === 1 ? '' : 's'}, we can see that there are `,
         numFactorsEl,
         ` factors. The factors, excluding 1 and ${inputString}, and their PFs are:`
     );
-    
+
     /**
      * @param {PrimeFactorization}
      * @returns {MathMLElement}
@@ -1400,7 +1409,7 @@ function createDivisPfAnswerDiv(pfAnswer, inputString, inputNum) {
         );
         return pfEl;
     }
-    
+
     pfDiv.appendChild(arrToAnswerFlexOl(factorPfs, createPfEl));
     return pfDiv;
 }
@@ -1426,7 +1435,7 @@ const gcdAndLcmInfoStart =
 const euclideanInfoStartHtml =
     `The Euclidean algorithm can be used to find just the GCD of 2 whole numbers. This was named after the
     ancient Greek mathematician Euclid.
-    
+
     A simple way of explaining this algorithm is that it starts with 2 whole numbers that we want to find the GCD
     of and if the max of those numbers is divisible by the min, then that min is the GCD. Otherwise, the GCD of
     the 2 numbers is the same as the GCD of the min and the remainder when the max is divided by the min. Repeat.
@@ -1464,11 +1473,11 @@ function createEuclideanTableDiv(className, firstChild, iterations) {
      */
     const getTableRowNums = (ei) => [ei.max, ei.min, ei.remainder];
     const table = createTable(tableColHeadings, iterations, getTableRowNums);
-    
+
     const gcd = iterations[iterations.length - 1].min;
     const gcdMessageDiv = createDiv(`The GCD is ${createNumStringWithCommas(gcd)}.`);
     gcdMessageDiv.className = 'gcd-message-div';
-    
+
     const tableDiv = createDiv(firstChild, table, gcdMessageDiv);
     tableDiv.className = className;
     return tableDiv;
@@ -1517,11 +1526,11 @@ const gcdAndLcmPfInfoHtml =
     PFs of the 2 numbers. If a factor is in both PFs, then the exponent of that factor in the LCM PF is the max
     of the exponents of that factor in the 2 PFs. If a factor is unique to one of the PFs, then that factor and
     its exponent are in the LCM PF.
-    
+
     Let's find the GCD and LCM of 6 and 35 using their PFs. The PF of 6 is ${createPfMathElementMl([2, 3])} and
     the PF of 35 is ${createPfMathElementMl([5, 7], '.')} There are no common prime factors so the GCD is 1. The
     LCM PF is ${createPfMathElementMl([2, 3, 5, 7], ',')} which is 210.
-    
+
     Let's find the GCD and LCM of 54 and 99 using their PFs. The PF of 54 is ${createPfMathElementMl([2, [3, 3]])}
     and the PF of 99 is ${createPfMathElementMl([[3, 2], 11], '.')} 3 is the only common prime factor and the min
     exponent of it is 2 so the GCD PF is ${createPfMathElementMl([[3, 2]], ',')} which is 9. The max exponent of
@@ -1579,7 +1588,7 @@ const createGcdAndLcmAnswerElements = ({ euclideanIterations, pfAnswer }, input1
  */
 function createGcdAndLcmPfAnswerDiv(answer, input1String, input2String) {
     const heading = createH4('Prime Factorizations Info');
-    
+
     /**
      * @param {string} inputString
      * @param {FactorAndExponent[]} fes
@@ -1587,7 +1596,7 @@ function createGcdAndLcmPfAnswerDiv(answer, input1String, input2String) {
      */
     const createInputPfLi = (inputString, fes) =>
         createLi(`The PF of ${inputString} is `, createPfMathElement(fes, '.'));
-    
+
     /**
      * @param {string} gcdOrLcmText
      * @param {PrimeFactorization}
@@ -1602,14 +1611,14 @@ function createGcdAndLcmPfAnswerDiv(answer, input1String, input2String) {
         }
         return li;
     }
-    
+
     const { input1PfFes, input2PfFes, gcdPf, lcmPf } = answer;
-    
+
     const gcdLi =
         gcdPf
         ? createGcdOrLcmPfLi('GCD', gcdPf)
         : createLi('There are no common prime factors so the GCD is 1.');
-    
+
     const pfsOl =
         createOl(
             createInputPfLi(input1String, input1PfFes),
@@ -1619,7 +1628,7 @@ function createGcdAndLcmPfAnswerDiv(answer, input1String, input2String) {
         );
     pfsOl.id = 'gcd-and-lcm-pf-answer-ol';
     pfsOl.className = answerNormalOlClassName;
-    
+
     const div = createDiv(heading, pfsOl);
     div.id = 'gcd-and-lcm-pf-answer-div';
     return div;
@@ -1676,7 +1685,7 @@ new GoldbachConjectureSection(
  * @param {number} a
  * @param {number} b
  * @param {number} c
- * @returns {string} A Math ML string. This is used at the ends of sentences so a period is included.
+ * @returns {string} A MathML string. This is used at the ends of sentences so a period is included.
  */
 const createPythagTripleMl = (a, b, c) =>
     `<math>
@@ -1703,16 +1712,16 @@ const pythagTriplesInfoHtml =
     whole numbers that ${aVarAndCommaMl} ${bVarAndCommaMl} and ${cVarMl} can be. For example; 3, 4, and 5 is a
     Pythagorean triple since ${createPythagTripleMl(3, 4, 5)} 11, 60, and 61 is another one since
     ${createPythagTripleMl(11, 60, 61)}
-    
+
     Once we know a Pythagorean triple, we can form another one by multiplying ${aVarAndCommaMl} ${bVarAndCommaMl}
     and ${cVarMl} by the same whole number > 1, Because of this, there are an infinite amount of Pythagorean
-    triples. A Pythagorean triple is considered to be <i>primitive</i> if the GCD of ${aVarAndCommaMl}
-    ${bVarAndCommaMl} and ${cVarMl} is 1. Therefore, a primitive triple can't be formed by taking another triple
-    and multiplying ${aVarAndCommaMl} ${bVarAndCommaMl} and ${cVarMl} by the same whole number. The triples
-    mentioned above; 3, 4, and 5, and 11, 60, and 61; are primitive. 6 (3 × 2), 8 (4 × 2), and 10 (5 × 2) is
-    another triple. ${createPythagTripleMl(6, 8, 10)} 55 (11 × 5), 300 (60 × 5), and 305 (61 × 5) is another one.
+    triples. A Pythagorean triple is <i>primitive</i> if the GCD of ${aVarAndCommaMl} ${bVarAndCommaMl} and
+    ${cVarMl} is 1. Therefore, a primitive triple can't be formed by taking another triple and multiplying
+    ${aVarAndCommaMl} ${bVarAndCommaMl} and ${cVarMl} by the same whole number. The triples mentioned above;
+    3, 4, and 5, and 11, 60, and 61; are primitive. 6 (3 × 2), 8 (4 × 2), and 10 (5 × 2) is another triple.
+    ${createPythagTripleMl(6, 8, 10)} 55 (11 × 5), 300 (60 × 5), and 305 (61 × 5) is another one.
     ${createPythagTripleMl(55, 300, 305)}
-    
+
     The algorithm I came up with for calculating triples first tries to find triples where the short leg length,
     the lowest number in the triple, equals the input number and then tries to find triples where the short leg
     length equals the input number + 1, and so on until 10 are found.`;
@@ -1731,7 +1740,7 @@ const pythagTriplesActionSentenceEnding = 't' + pythagTriplesHeadingStart.substr
  */
 function createPythagTriplesAnswerElements(triples, inputString) {
     const headingText = `${pythagTriplesHeadingStart} ${inputString} are:`;
-    
+
     /**
      * @param {PythagoreanTriple}
      * @returns {MathMLElement}
@@ -1745,10 +1754,10 @@ function createPythagTriplesAnswerElements(triples, inputString) {
             createNumAndSquareMrow(c),
             isPrimitive ? createMtextWithMathFont('(primitive)', true) : ''
         );
-    
+
     const triplesOl = arrToAnswerNormalOl(triples, createTripleEl);
     triplesOl.id = 'pythag-triples-ol';
-    
+
     return [createNonBoldAnswerH3(headingText), triplesOl];
 }
 
@@ -1817,14 +1826,14 @@ const phiLetter = '𝚽';
 const phiNumString = '1.618033988749895';
 
 const fiboLikeSequencesInfoHtml =
-    `I consider a number sequence to be "Fibonacci-like" if it starts with 2 numbers and has every following
-    number be the sum of the 2 previous numbers. The Fibonacci sequence does this and the first 8 numbers of it
-    are 1, 1, 2, 3, 5, 8, 13, and 21. Fibonacci was a mathematician from the 1100s to 1200s from modern-day Italy.
+    `I consider a number sequence to be "Fibonacci-like" if it starts with 2 numbers and every following number
+    is the sum of the 2 previous numbers. The Fibonacci sequence does this and the first 8 numbers of it are
+    1, 1, 2, 3, 5, 8, 13, and 21. Fibonacci was a mathematician from the 1100s to 1200s from modern-day Italy.
     Another Fibonacci-like sequence is the Lucas sequence and the first 8 numbers of it are
     2, 1, 3, 4, 7, 11, 18, and 29. This sequence was named after 1800s French mathematician
     François Édouard Anatole Lucas.
-    
-    The <i>Golden Ratio</i> is an irrational number symbolized by the Greek letter ${phiLetter} (Phi).
+
+    The <i>golden ratio</i> is an irrational number symbolized by the Greek letter ${phiLetter} (Phi).
     <math>
         <mi>${phiLetter}</mi>
         <mo>=</mo>
@@ -1857,7 +1866,7 @@ const fiboLikeSequencesInfoHtml =
         <mn>1.615384615384615</mn>
         <mtext>.</mtext>
     </math>
-    
+
     The division results of the calculations for this section usually can't be expressed as integers, so those
     calculations are the only ones done by the Number Theory Playground that involve numbers other than integers.`;
 
@@ -1882,7 +1891,14 @@ function createFiboLikeSequencesAnswerElements({ fiboLikeSequence, divisions }, 
         ${input1String} and ${input2String} are:`;
     const sequenceOl = arrToAnswerFlexOl(fiboLikeSequence, createNumStringWithCommas);
     const sequenceDiv = createDiv(createNonBoldAnswerH3(sequenceHeadingText), sequenceOl);
-    
+
+    /*
+    For quotients and phiNumString, we can't use the createMn function since it calls createNumStringWithCommas
+    which uses an Intl.NumberFormat object which formats numbers using 3 fraction digits and drops trailing
+    zeros in the fraction part by default. If a quotient is rounded and the last digit is 0, then I want that 0
+    to be shown.
+     */
+
     /**
      * @param {Division}
      * @returns {MathMLElement}
@@ -1893,7 +1909,7 @@ function createFiboLikeSequencesAnswerElements({ fiboLikeSequence, divisions }, 
             createMo(quotientIsRounded ? '≈' : '='),
             createMathMlElement('mn', quotient)
         );
-    
+
     const divisionHeading = createNonBoldAnswerH3('The division results are:');
     const divisionOl = arrToAnswerNormalOl(divisions, createDivisionEl);
     const phiEl =
@@ -1901,7 +1917,7 @@ function createFiboLikeSequencesAnswerElements({ fiboLikeSequence, divisions }, 
     divisionOl.appendChild(createLi(phiEl));
     const divisionDiv = createDiv(divisionHeading, divisionOl);
     divisionDiv.id = 'fibo-like-sequence-division-div';
-    
+
     return [sequenceDiv, divisionDiv];
 }
 
@@ -1924,7 +1940,7 @@ const ancientMultAlgorithmInfoStart =
 
 const ancientMultStepsArr = [
     `Let variable ${aVarMl} represent one of the numbers and variable ${bVarMl} represent the other one.`,
-    
+
     `Find all powers of 2 that are ≤ ${aVarAndPeriodMl} This could be done without modern multiplication by
     starting with 1, the 1<sup>st</sup> power of 2 or 2<sup>0</sup>, and finding the next power by adding the
     previous power to itself. This process will look like:
@@ -1962,10 +1978,10 @@ const ancientMultStepsArr = [
         <mtext>,</mtext>
     </math>
     and so on until we find a power that's > ${aVarAndCommaMl} which we won't use.`,
-    
-    `Find the products of ${bVarMl} and these powers of 2. Like with the powers of 2, this could be done by
-    starting with ${bVarMl} and finding the next product by adding the previous product to itself. If we let
-    ${bVarMl} be 5, this process will look like:
+
+    `Find the <i>products</i>, or results of multiplication, of ${bVarMl} and these powers of 2. Like with
+    the powers of 2, this could be done by starting with ${bVarMl} and finding the next product by adding
+    the previous product to itself. If we let ${bVarMl} be 5, this process will look like:
     <math>
         <mrow><mn>5</mn><mo>+</mo><mn>5</mn></mrow>
         <mo>=</mo>
@@ -2006,9 +2022,9 @@ const ancientMultStepsArr = [
         <mtext>,</mtext>
     </math>
     and so on.`,
-    
+
     `Find the powers of 2 that sum to ${aVarAndPeriodMl}`,
-    
+
     `Add up the products of ${bVarMl} and these powers.`
 ];
 
@@ -2055,7 +2071,7 @@ const ancientMultExampleParagraphs =
         <mn>60</mn>
         <mtext>.</mtext>
     </math>
-    
+
     Now let's use 12 for ${aVarMl} and 5 for ${bVarAndPeriodMl} The powers of 2 ≤ 12 are 1, 2, 4, and 8. The
     products of 5 and these powers are 5, 10, 20, and 40. The powers of 2 that sum to 12 are 4 and 8. The
     products of 5 and these powers are 20 and 40.
@@ -2096,27 +2112,27 @@ function createAncientMultAnswerElements({ table1Rows, table2Rows, product }, in
     const correspondingMultiplesColHeading = `Corresponding Multiples of ${input2String}`;
     const table1ColHeadings = [`Powers of 2 ≤ ${input1String}`, correspondingMultiplesColHeading];
     const table2ColHeadings = [`Powers of 2 That Sum to ${input1String}`, correspondingMultiplesColHeading];
-    
+
     /**
      * @param {AncientMultiplicationTableRow} row
      * @returns {string[]}
      */
     const getTableRowStrings = (row) => [row.powerOf2, row.correspondingMultiple];
-    
+
     const tableDiv =
         createDiv(
             createTable(table1ColHeadings, table1Rows, getTableRowStrings),
             createTable(table2ColHeadings, table2Rows, getTableRowStrings)
         );
     tableDiv.id = 'ancient-mult-tables-div';
-    
+
     const productSentenceDiv =
         createNarrowTextDiv(
             'The sum of the right column of the 2',
             createHtmlElement('sup', 'nd'),
             ` table is ${createNumStringWithCommas(product)}, which is the product of ${input1String} and ${input2String}.`
         );
-    
+
     return [createH3(mainHeadingText), tableDiv, productSentenceDiv];
 }
 
@@ -2131,4 +2147,3 @@ new DoubleInputSection(
     },
     createAncientMultAnswerElements
 );
-
